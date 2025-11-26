@@ -1,0 +1,125 @@
+// Prisma schema for AT-Soda Review Platform
+// Uses Neon PostgreSQL as the database
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// User model synced with Clerk
+model User {
+  id            String    @id // Clerk user ID
+  email         String    @unique
+  username      String?   @unique
+  displayName   String?
+  avatarUrl     String?
+  atDid         String?   @unique // AT Protocol DID
+  atHandle      String?   // AT Protocol handle
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  reviews       Review[]
+  reviewLikes   ReviewLike[]
+  sodaFavorites SodaFavorite[]
+}
+
+// Soda/Drink model
+model Soda {
+  id            String    @id @default(cuid())
+  name          String
+  brand         String
+  description   String?
+  imageUrl      String?
+  caffeineMg    Int?      // Caffeine content in mg
+  sugarG        Float?    // Sugar content in grams
+  calories      Int?
+  servingSizeMl Int?      // Serving size in ml
+  isDiscontinued Boolean  @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  channelId     String
+  channel       Channel   @relation(fields: [channelId], references: [id])
+
+  reviews       Review[]
+  favorites     SodaFavorite[]
+  atUri         String?   @unique // AT Protocol record URI
+
+  @@index([channelId])
+  @@index([brand])
+}
+
+// Channel/Category model
+model Channel {
+  id            String    @id @default(cuid())
+  name          String    @unique
+  slug          String    @unique
+  description   String?
+  iconEmoji     String?   // Emoji for the channel
+  color         String?   // Hex color for the channel
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  sodas         Soda[]
+}
+
+// Review model
+model Review {
+  id            String    @id @default(cuid())
+  rating        Int       // 1-5 stars
+  title         String?
+  content       String
+  tasteRating   Int?      // 1-5
+  valueRating   Int?      // 1-5
+  wouldBuyAgain Boolean?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  sodaId        String
+  soda          Soda      @relation(fields: [sodaId], references: [id], onDelete: Cascade)
+
+  likes         ReviewLike[]
+  atUri         String?   @unique // AT Protocol record URI
+  atCid         String?   // AT Protocol CID
+
+  @@unique([userId, sodaId])
+  @@index([sodaId])
+  @@index([userId])
+}
+
+// Review Likes
+model ReviewLike {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  reviewId  String
+  review    Review   @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, reviewId])
+  @@index([reviewId])
+}
+
+// User's favorite sodas
+model SodaFavorite {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  sodaId    String
+  soda      Soda     @relation(fields: [sodaId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, sodaId])
+  @@index([userId])
+}
